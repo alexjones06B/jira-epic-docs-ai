@@ -1,0 +1,48 @@
+Given the following Jira Epic and its completed tickets:
+
+1. Summarise the business objective in plain language.
+2. Identify the main features delivered.
+3. Highlight any notable scope changes or complexities.
+4. Do not list tickets verbatim unless useful.
+
+Output in structured markdown using exactly this template (keep the headings):
+
+# Epic: <EPIC KEY> – <Epic Name>
+
+## Overview
+- Business goal
+- User impact
+- Why this work was required
+
+## Scope
+### Included
+- Bullet list of delivered capabilities
+
+### Excluded
+- Explicit non-goals
+
+## Work Delivered
+- Summary of stories completed
+- Bugs resolved
+- Supporting tasks
+
+## Technical Implementation
+- High-level architecture changes
+- Key components touched
+- Important design decisions
+
+## Code References
+- Key pull requests
+- Major modules or directories affected
+
+## Known Limitations & Tech Debt
+- Deferred work
+- Areas needing refactor or follow-up
+
+## Follow-up Work
+- Suggested next steps
+- Future improvements
+
+## Lessons Learned
+- What went well
+- What could have been improved

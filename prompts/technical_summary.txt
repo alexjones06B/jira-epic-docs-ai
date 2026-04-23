@@ -1,0 +1,7 @@
+Using the pull requests and commit metadata provided:
+- Identify key areas of the codebase affected
+- Summarise the technical approach taken
+- Highlight risks, trade-offs, or complexity hotspots
+
+Do NOT analyse raw code line-by-line. Use only PR titles, descriptions,
+commit messages, and changed file paths.

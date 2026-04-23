@@ -1,0 +1,26 @@
+# Non-secret configuration for the Epic Doc Generator.
+# Secrets (API tokens / keys) must be supplied via environment variables.
+
+dry_run: true
+
+jira:
+  base_url: https://your-org.atlassian.net
+  email: you@example.com
+  # JIRA_API_TOKEN read from environment
+
+github:
+  api_url: https://api.github.com
+  # GITHUB_TOKEN read from environment
+
+confluence:
+  base_url: https://your-org.atlassian.net
+  email: you@example.com
+  space_key: ENG
+  parent_page_id: null
+  # CONFLUENCE_API_TOKEN read from environment
+
+llm:
+  provider: openai
+  model: gpt-4o-mini
+  temperature: 0.2
+  # LLM_API_KEY read from environment
