@@ -27,17 +27,27 @@ class JiraStatusChange:
 
 
 @dataclass
+class Contributor:
+    """A person who contributed to the Epic (commenter, assignee, PR author, etc.)."""
+
+    name: str
+    roles: list[str] = field(default_factory=list)  # "Commenter", "Assignee", "PR Author", etc.
+
+
+@dataclass
 class JiraIssue:
     key: str
     issue_type: str  # "Story" | "Bug" | "Task" | ...
     summary: str
     description: str
     status: str
+    assignee: Optional[str] = None  # Display name of assigned person
     labels: list[str] = field(default_factory=list)
     components: list[str] = field(default_factory=list)
     comments: list[JiraComment] = field(default_factory=list)
     status_history: list[JiraStatusChange] = field(default_factory=list)
     pr_urls: list[str] = field(default_factory=list)
+    contributors: list[Contributor] = field(default_factory=list)  # Unique contributors to this issue
 
 
 @dataclass
@@ -68,3 +78,4 @@ class EpicContext:
 
     epic: JiraEpic
     pull_requests: list[PullRequest] = field(default_factory=list)
+    contributors: list[Contributor] = field(default_factory=list)  # All unique contributors across the epic

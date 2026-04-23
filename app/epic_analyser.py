@@ -11,7 +11,7 @@ from .confluence_client import ConfluenceClient
 from .github_client import GitHubClient
 from .jira_client import JiraClient
 from .llm import LLM, load_prompt
-from .models import EpicContext, JiraEpic, PullRequest
+from .models import EpicContext, JiraEpic, PullRequest, Contributor
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +32,8 @@ class EpicAnalyser:
     def generate_documentation(self, epic_key: str, dry_run: bool = False) -> str:
         epic = self._jira.fetch_epic(epic_key)
         pull_requests = self._collect_pull_requests(epic)
-        context = EpicContext(epic=epic, pull_requests=pull_requests)
+        contributors = self._collect_contributors(epic, pull_requests)
+        context = EpicContext(epic=epic, pull_requests=pull_requests, contributors=contributors)
 
         markdown = self._draft_markdown(context)
 
@@ -63,6 +64,29 @@ class EpicAnalyser:
             if pr is not None:
                 prs.append(pr)
         return prs
+
+    def _collect_contributors(self, epic: JiraEpic, pull_requests: list[PullRequest]) -> list[Contributor]:
+        """Collect unique contributors across the Epic and its pull requests."""
+        contrib_map: dict[str, set[str]] = {}  # name -> set of roles
+
+        # Contributors from all child issues
+        for child in epic.children:
+            for contrib in child.contributors:
+                if contrib.name not in contrib_map:
+                    contrib_map[contrib.name] = set()
+                contrib_map[contrib.name].update(contrib.roles)
+
+        # PR authors
+        for pr in pull_requests:
+            if pr.author and pr.author != "unknown":
+                if pr.author not in contrib_map:
+                    contrib_map[pr.author] = set()
+                contrib_map[pr.author].add("PR Author")
+
+        return [
+            Contributor(name=name, roles=sorted(list(roles)))
+            for name, roles in sorted(contrib_map.items())
+        ]
 
     def _draft_markdown(self, context: EpicContext) -> str:
         system = load_prompt("system.txt")

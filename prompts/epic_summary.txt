@@ -35,6 +35,10 @@ Output in structured markdown using exactly this template (keep the headings):
 - Key pull requests
 - Major modules or directories affected
 
+## Contributors
+- List of team members who worked on this Epic and their roles (e.g., "Jane Doe (Assignee, PR Author)", "Bob Smith (Commenter, Status Updater)")
+- Include a brief note if helpful: "Thanks to the team for delivering X on schedule"
+
 ## Known Limitations & Tech Debt
 - Deferred work
 - Areas needing refactor or follow-up
