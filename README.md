@@ -1,7 +1,20 @@
-# Epic Doc Generator
+# Epic Doc Generator – Proof of Concept
+
+> **Status: POC** | Not production-ready | `dry_run: true` by default
 
 AI-assisted knowledge capture system that generates structured Confluence
 documentation when a Jira Epic is marked `Done`.
+
+See [PRESENTATION.md](PRESENTATION.md) for the full stakeholder presentation
+(problem, solution, architecture, build plan, and discussion points).
+
+## What This POC Proves
+
+1. **Feasibility** – Jira Epic context can be reliably extracted and structured for LLM consumption
+2. **Quality** – LLM-generated documentation is useful enough to warrant human review (not manual authoring)
+3. **Automation** – The Jira → Service → Confluence pipeline can be triggered with zero manual effort
+4. **Consistency** – A prompt template approach produces uniform, predictable documentation every time
+5. **Safety** – Dry-run default, AI warning banners, and read-only API access keep the blast radius near zero
 
 ## Problem
 
@@ -67,20 +80,35 @@ epic-doc-generator/
 
 ## Getting Started
 
-1. Create and activate a virtual environment:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   ```
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Copy `.env.example` to `.env` and populate credentials.
-4. Run against an Epic:
-   ```bash
-   python -m app.main --epic ABC-123
-   ```
+### CLI: Run against a single Epic
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # fill in tokens
+python -m app.main --epic ABC-123 --dry-run -v
+```
+
+### Webhook Server: Listen for Jira automation events
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # fill in tokens
+python -m app.server --port 8000 -v
+```
+
+Then POST to `http://localhost:8000/generate-epic-doc`:
+```bash
+curl -X POST http://localhost:8000/generate-epic-doc \
+  -H "Content-Type: application/json" \
+  -d '{"epicKey": "ABC-123", "project": "ABC", "completedBy": "John Doe"}'
+```
+
+Health check:
+```bash
+curl http://localhost:8000/health
+```
 
 ## Governance & Safety
 
@@ -89,3 +117,16 @@ epic-doc-generator/
 - Confluence pages labelled: *"⚠️ AI-generated content – review for accuracy"*
 - Humans can edit, refine, or delete
 - Opt-in per project/team
+- `dry_run: true` by default – prints output without writing to Confluence
+
+## POC Limitations
+
+This is a proof of concept. The following are **not** included:
+
+- No authentication on the webhook endpoint (see [WEBHOOK_SETUP.md](WEBHOOK_SETUP.md) for guidance)
+- No retry logic or circuit breakers for API calls
+- No unit or integration tests
+- No CI/CD pipeline
+- No deployment configuration
+- Confluence output uses a `<pre>` wrapper (proper markdown → storage format conversion is deferred)
+- Only OpenAI is implemented as an LLM provider (the interface supports swapping in others)

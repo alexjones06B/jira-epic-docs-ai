@@ -11,14 +11,17 @@ in response parsing once credentials are available for integration testing.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import httpx
 
 from .config import JiraSettings
-from .models import JiraComment, JiraEpic, JiraIssue, JiraStatusChange
+from .models import JiraComment, JiraEpic, JiraIssue, JiraStatusChange, Contributor
 
 log = logging.getLogger(__name__)
+
+_PR_URL_RE = re.compile(r"https?://github\.com/[^/]+/[^/]+/pull/\d+")
 
 
 class JiraClient:
@@ -39,7 +42,7 @@ class JiraClient:
         epic_raw = self._get_issue(epic_key)
         children_raw = self._search_children(epic_key)
 
-        children = [self._to_issue(child) for child in children_raw]
+        children = [self._to_issue_with_prs(child) for child in children_raw]
         return self._to_epic(epic_raw, children)
 
     # ----------------------------------------------------------------- private
@@ -48,6 +51,22 @@ class JiraClient:
         resp = self._http.get(f"/rest/api/3/issue/{key}", params={"expand": "changelog,renderedFields"})
         resp.raise_for_status()
         return resp.json()
+
+    def _fetch_pr_urls(self, issue_key: str) -> list[str]:
+        """Fetch GitHub PR URLs from Jira remote links."""
+        try:
+            resp = self._http.get(f"/rest/api/3/issue/{issue_key}/remotelink")
+            resp.raise_for_status()
+        except (httpx.HTTPError, Exception) as e:
+            log.debug("Failed to fetch remote links for %s: %s", issue_key, e)
+            return []
+
+        urls: list[str] = []
+        for link in resp.json():
+            url = link.get("object", {}).get("url", "")
+            if url and _PR_URL_RE.match(url):
+                urls.append(url)
+        return urls
 
     def _search_children(self, epic_key: str) -> list[dict[str, Any]]:
         jql = f'parent = {epic_key} OR "Epic Link" = {epic_key}'
@@ -71,6 +90,43 @@ class JiraClient:
                 break
             start_at += page_size
         return issues
+
+    def _to_issue_with_prs(self, raw: dict[str, Any]) -> JiraIssue:
+        """Convert raw Jira issue to JiraIssue, including PR URLs and contributors."""
+        issue = self._to_issue(raw)
+        issue.pr_urls = self._fetch_pr_urls(issue.key)
+        issue.contributors = self._extract_contributors(issue)
+        return issue
+
+    @staticmethod
+    def _extract_contributors(issue: JiraIssue) -> list[Contributor]:
+        """Extract unique contributors from an issue (commenters, assignee, status changers)."""
+        contrib_map: dict[str, set[str]] = {}  # name -> set of roles
+
+        # Assignee
+        if issue.assignee:
+            if issue.assignee not in contrib_map:
+                contrib_map[issue.assignee] = set()
+            contrib_map[issue.assignee].add("Assignee")
+
+        # Comment authors
+        for comment in issue.comments:
+            if comment.author and comment.author != "unknown":
+                if comment.author not in contrib_map:
+                    contrib_map[comment.author] = set()
+                contrib_map[comment.author].add("Commenter")
+
+        # Status change authors
+        for change in issue.status_history:
+            if change.author and change.author != "unknown":
+                if change.author not in contrib_map:
+                    contrib_map[change.author] = set()
+                contrib_map[change.author].add("Status Updater")
+
+        return [
+            Contributor(name=name, roles=sorted(list(roles)))
+            for name, roles in sorted(contrib_map.items())
+        ]
 
     # ------------------------------------------------------------ conversions
 
@@ -116,11 +172,13 @@ class JiraClient:
             summary=fields.get("summary", ""),
             description=_adf_to_text(fields.get("description")),
             status=(fields.get("status") or {}).get("name", ""),
+            assignee=(fields.get("assignee") or {}).get("displayName"),
             labels=fields.get("labels", []) or [],
             components=[c.get("name", "") for c in fields.get("components", []) or []],
             comments=comments,
             status_history=history,
-            pr_urls=[],  # populated via development panel lookup (Phase 3)
+            pr_urls=[],  # populated via development panel lookup
+            contributors=[],  # will be populated by _extract_contributors
         )
 
 
